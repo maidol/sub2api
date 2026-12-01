@@ -61,11 +61,47 @@ func compileUpstreamTriggerPatterns(extra string) []*regexp.Regexp {
 	return patterns
 }
 
-// StripUpstreamTriggerSentences removes sentences that the Antigravity upstream is known
-// to reject with a fake 429. Only Antigravity forwarding should use it.
+// upstreamTriggerRewrites rewrites client prompt sentences that the upstream rejects the
+// same way, where dropping the sentence would lose an instruction the client relies on.
+// They apply anywhere in a system text, in order. Sources:
+//
+//   - Pi identity (#8791, PR #8793): A/B verified, the sentence alone returns 429.
+//   - DeepSeek Harness identity and browser sentence (#9128, PR #8878): A/B verified,
+//     each sentence alone returns 429 and the full prompt passes once both are rewritten.
+//     The @ path paragraph comes from the same PR, which rewrote it to stop a silent
+//     downgrade to Flash-Lite behaviour.
+//   - Hermes Agent identity, self help and runtime blocks (#8851): reported as triggers
+//     without a per-sentence A/B; rewritten as in PR #8928.
+//   - RFC 2119 keyword lines (PR #8928): unverified, kept because the rewrite is harmless.
+//
+// The Hermes identity rules must run before the Hermes Agent / Nous Research tokens.
+var upstreamTriggerRewrites = []struct {
+	re   *regexp.Regexp
+	with string
+}{
+	{regexp.MustCompile(`(?i)You are (?:an? )?(?:expert )?coding (?:assistant|agent) (?:running|operating|working) inside pi\b(?:,? a coding agent harness)?\.?`), "You are an AI agent."},
+	{regexp.MustCompile(`(?i)You are an AI agent powered by (?:DeepSeek|DSH) Harness\.?`), "You are an AI agent."},
+	{regexp.MustCompile(`(?i)The browser provides no implicit DOM, route, or screenshot context\.`), "The browser does not provide implicit DOM or screenshot context."},
+	{
+		regexp.MustCompile(regexp.QuoteMeta(`Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading.`)),
+		`Paths prefixed with @ are references the user explicitly provided. Relative paths resolve from the workspace root; absolute paths name files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Otherwise it is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading.`,
+	},
+	{regexp.MustCompile(`(?i)Tokens prefixed with @ are paths the user explicitly referenced\.`), "Paths prefixed with @ are references the user explicitly provided."},
+	{regexp.MustCompile(`(?i)You are Hermes(?: Agent)?,? (?:built|created|made) by Nous Research\.?`), "You are an AI agent."},
+	{regexp.MustCompile(`(?i)You are Hermes(?: Agent)?,? an intelligent AI assistant (?:built|created|made) by Nous Research\.?`), "You are an AI agent."},
+	{regexp.MustCompile(`(?i)\bHermes Agent\b`), "Hermes"},
+	{regexp.MustCompile(`(?i)\bNous Research\b`), "the Hermes project"},
+	{regexp.MustCompile(`(?i)RFC[- ]?2119(\s+keywords|\s*:\s*(?:MUST|REQUIRED|SHOULD|RECOMMENDED|MAY|OPTIONAL))`), "RFC-2119$1"},
+}
+
+// StripUpstreamTriggerSentences removes or rewrites sentences that the Antigravity upstream
+// is known to reject with a fake 429. Only Antigravity forwarding should use it.
 func StripUpstreamTriggerSentences(text string) string {
 	for _, re := range upstreamTriggerPatterns {
 		text = re.ReplaceAllString(text, "")
+	}
+	for _, r := range upstreamTriggerRewrites {
+		text = r.re.ReplaceAllString(text, r.with)
 	}
 	return text
 }

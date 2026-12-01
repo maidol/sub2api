@@ -305,8 +305,8 @@ var systemIdentityOpeners = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)^[ \t\r\n]*You are GPT-[0-9]+(?:\.[0-9]+)*(?:-[a-z0-9]+)* running in the Codex CLI\.?`),
 }
 
-// NeutralizeSystemIdentity removes leading client attribution, drops sentences the
-// upstream rejects with a fake 429 (see StripUpstreamTriggerSentences) and rewrites a
+// NeutralizeSystemIdentity removes leading client attribution, drops or rewrites sentences
+// the upstream rejects with a fake 429 (see StripUpstreamTriggerSentences) and rewrites a
 // leading vendor identity sentence, preserving the rest of the system block.
 // Only Antigravity forwarding should use this; native Anthropic may require attribution.
 func NeutralizeSystemIdentity(text string) string {
