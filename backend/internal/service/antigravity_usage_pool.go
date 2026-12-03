@@ -78,7 +78,7 @@ func buildAntigravityPools(quota map[string]*AntigravityModelQuota, tier string)
 	}
 
 	type agg struct {
-		util      int
+		util      float64
 		resetTime string
 		models    []string
 		mixed     bool
@@ -122,7 +122,7 @@ func buildAntigravityPools(quota map[string]*AntigravityModelQuota, tier string)
 		sort.Strings(a.models)
 		out = append(out, AntigravityPoolUsage{
 			Pool:     pool,
-			FiveHour: antigravityProgress(float64(a.util), a.resetTime),
+			FiveHour: antigravityProgress(a.util, a.resetTime),
 			Models:   a.models,
 		})
 	}

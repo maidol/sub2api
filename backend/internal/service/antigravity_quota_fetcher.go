@@ -57,8 +57,14 @@ func (f *AntigravityQuotaFetcher) FetchQuota(ctx context.Context, account *Accou
 		return nil, fmt.Errorf("create antigravity client failed: %w", err)
 	}
 
-	// 调用 API 获取配额
-	modelsResp, modelsRaw, err := client.FetchAvailableModels(ctx, accessToken, projectID, resolveModelsListReadLimit(f.cfg))
+	baseURL := resolveAntigravityForwardBaseURL(account)
+	if baseURL == "" {
+		return nil, errors.New("no antigravity base url configured")
+	}
+
+	// Query the same endpoint that receives forwarded requests for this account (daily for
+	// paid tiers, prod otherwise), because Google accounts quota separately per endpoint.
+	modelsResp, modelsRaw, err := client.FetchAvailableModelsFromURL(ctx, baseURL, accessToken, projectID, resolveModelsListReadLimit(f.cfg))
 	if err != nil {
 		// 403 Forbidden: 不报错，返回 is_forbidden 标记
 		var forbiddenErr *antigravity.ForbiddenError
@@ -84,15 +90,14 @@ func (f *AntigravityQuotaFetcher) FetchQuota(ctx context.Context, account *Accou
 	// 调用 LoadCodeAssist 获取订阅等级和 AI Credits 余额（非关键路径，失败不影响主流程）
 	tierRaw, tierNormalized, loadResp := f.fetchSubscriptionTier(ctx, client, accessToken)
 
-	// 获取按组分的配额摘要（含周窗口）。非关键路径：失败就退回 per-model 反推
-	summary, summaryErr := client.RetrieveUserQuotaSummary(ctx, accessToken, projectID)
-	if summaryErr != nil {
-		slog.Warn("failed to fetch antigravity quota summary", "error", summaryErr)
-	}
-
 	// 转换为 UsageInfo
 	usageInfo := f.buildUsageInfo(modelsResp, tierRaw, tierNormalized, loadResp)
 
+	// 按组分的配额摘要（含周窗口），同样查账号实际转发的端点。非关键路径：失败就退回 per-model 反推
+	summary, summaryErr := client.RetrieveUserQuotaSummaryFromURL(ctx, baseURL, accessToken, projectID)
+	if summaryErr != nil {
+		slog.Warn("failed to fetch antigravity quota summary", "account_id", account.ID, "error", summaryErr)
+	}
 	if pools := buildAntigravityPoolsFromSummary(summary); len(pools) > 0 {
 		logAntigravityPoolDivergence(usageInfo.AntigravityPools, pools)
 		usageInfo.AntigravityPools = pools
@@ -159,7 +164,7 @@ func (f *AntigravityQuotaFetcher) buildUsageInfo(modelsResp *antigravity.FetchAv
 		}
 
 		// remainingFraction 是剩余比例 (0.0-1.0)，转换为使用率百分比
-		utilization := int((1.0 - modelInfo.QuotaInfo.RemainingFraction) * 100)
+		utilization := (1.0 - modelInfo.QuotaInfo.RemainingFraction) * 100
 
 		info.AntigravityQuota[modelName] = &AntigravityModelQuota{
 			Utilization: utilization,

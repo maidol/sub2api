@@ -541,7 +541,7 @@ func TestTransformClaudeToGeminiWithOptions_MessageRoles(t *testing.T) {
 		require.Len(t, req.Request.Contents, 3)
 		require.Equal(t, "user", req.Request.Contents[2].Role)
 		require.Equal(t, "follow up", req.Request.Contents[2].Parts[0].Text)
-		require.Equal(t, "turn counter", req.Request.Contents[2].Parts[1].Text)
+		require.Equal(t, "<system-reminder>\nturn counter\n</system-reminder>", req.Request.Contents[2].Parts[1].Text)
 	})
 
 	t.Run("mid conversation system after assistant becomes its own user turn", func(t *testing.T) {
@@ -558,7 +558,7 @@ func TestTransformClaudeToGeminiWithOptions_MessageRoles(t *testing.T) {
 		require.Len(t, req.Request.Contents, 3)
 		require.Equal(t, "model", req.Request.Contents[1].Role)
 		require.Equal(t, "user", req.Request.Contents[2].Role)
-		require.Equal(t, "turn counter", req.Request.Contents[2].Parts[0].Text)
+		require.Equal(t, "<system-reminder>\nturn counter\n</system-reminder>", req.Request.Contents[2].Parts[0].Text)
 	})
 
 	t.Run("appending a turn never rewrites the existing prefix", func(t *testing.T) {
@@ -906,4 +906,34 @@ func TestTransformClaudeToGemini_ToolResultImagesReachUpstream(t *testing.T) {
 	require.NotNil(t, userParts[3].InlineData)
 	require.Equal(t, "image/jpeg", userParts[3].InlineData.MimeType)
 	require.Equal(t, "d29ybGQ=", userParts[3].InlineData.Data)
+}
+
+func TestBuildParts_ParallelResultsWithInterleavedNotice(t *testing.T) {
+	for _, multimodal := range []bool{false, true} {
+		t.Run(fmt.Sprintf("multimodal=%t", multimodal), func(t *testing.T) {
+			content := json.RawMessage(`[
+				{"type":"tool_result","tool_use_id":"image-1","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"aGVsbG8="}}]},
+				{"type":"text","text":"Keep this notice."},
+				{"type":"tool_result","tool_use_id":"image-2","content":[{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"JVBERi0="}}]}
+			]`)
+			parts, stripped, err := buildParts(content, map[string]string{"image-1": "Read", "image-2": "Read"}, true, multimodal)
+			require.NoError(t, err)
+			require.False(t, stripped)
+			for i, id := range []string{"image-1", "image-2"} {
+				require.NotNil(t, parts[i].FunctionResponse)
+				require.Equal(t, id, parts[i].FunctionResponse.ID)
+			}
+			require.Equal(t, "Keep this notice.", parts[2].Text)
+			if multimodal {
+				require.Len(t, parts, 3)
+				require.Equal(t, "aGVsbG8=", parts[0].FunctionResponse.Parts[0].InlineData.Data)
+				require.Equal(t, "JVBERi0=", parts[1].FunctionResponse.Parts[0].InlineData.Data)
+			} else {
+				require.Len(t, parts, 5)
+				require.Equal(t, "aGVsbG8=", parts[3].InlineData.Data)
+				require.Equal(t, "application/pdf", parts[4].InlineData.MimeType)
+				require.Equal(t, "JVBERi0=", parts[4].InlineData.Data)
+			}
+		})
+	}
 }

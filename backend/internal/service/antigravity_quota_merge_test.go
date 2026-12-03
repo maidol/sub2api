@@ -54,12 +54,12 @@ func TestQuotaMergeMixedFamiliesFallBackToModels(t *testing.T) {
 			require.Empty(t, info.AntigravityPoolSource)
 			require.Len(t, info.AntigravityQuota, 6)
 			require.Len(t, info.AntigravityQuotaDetails, 6)
-			wantUsed := map[string]int{
+			wantUsed := map[string]float64{
 				"gemini-3.8-flash": 25, "gemini-3.8-pro": 25,
 				"gemini-4-argon": 50, "gemini-4-argon-high": 50,
 				"claude-review": 25, "gpt-review": 25,
 			}
-			wantUsed[tc.model] = tc.used
+			wantUsed[tc.model] = float64(tc.used)
 			for key, used := range wantUsed {
 				require.NotNil(t, info.AntigravityQuota[key])
 				require.Equal(t, used, info.AntigravityQuota[key].Utilization)

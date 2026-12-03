@@ -119,6 +119,8 @@ export default {
         defaultShareMax: 'Default max accounts for new slots',
         bulkUnsupported: 'Bulk edit cannot pick a proxy pool proxy; set it on each account instead'
       },
+      selectorAccountCount: '{count} account | {count} accounts',
+      selectorAccountCountTitle: 'Accounts currently using this proxy',
       allProtocols: 'All Protocols',
       allStatus: 'All Status',
       protocols: {
@@ -166,6 +168,7 @@ export default {
       batchTest: 'Test All Proxies',
       testFailed: 'Failed',
       latencyFailed: 'Connection failed',
+      lastCheckedAt: 'Checked {time}',
       batchTestEmpty: 'No proxies available for testing',
       batchTestDone: 'Batch test completed for {count} proxies',
       batchTestFailed: 'Batch test failed',
@@ -561,6 +564,7 @@ export default {
       searchAccountPlaceholder: 'Search account by name...',
       selectedUser: 'Selected',
       user: 'User',
+      username: 'Username',
       account: 'Account',
       group: 'Group',
       requestId: 'Request ID',

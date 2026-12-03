@@ -155,6 +155,8 @@ export default {
         defaultShareMax: '新 slot 默认最大账号数',
         bulkUnsupported: '批量编辑暂不支持选择代理池代理，请在单个账号里选择'
       },
+      selectorAccountCount: '{count} 个账号',
+      selectorAccountCountTitle: '当前绑定此代理的账号数',
       protocols: {
         http: 'HTTP',
         https: 'HTTPS',
@@ -183,6 +185,7 @@ export default {
       batchTest: '批量测试',
       testFailed: '失败',
       latencyFailed: '链接失败',
+      lastCheckedAt: '检测于 {time}',
       batchTestEmpty: '暂无可测试的代理',
       batchTestDone: '批量测试完成，共测试 {count} 个代理',
       batchTestFailed: '批量测试失败',
@@ -558,6 +561,7 @@ export default {
       searchAccountPlaceholder: '按名称搜索账号...',
       selectedUser: '已选择',
       user: '用户',
+      username: '用户名',
       account: '账户',
       group: '分组',
       requestId: '请求ID',
